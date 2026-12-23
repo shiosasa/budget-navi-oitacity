@@ -613,6 +613,77 @@ class CheckTest(unittest.TestCase):
         self.assertNotEqual(code, 0)
         self.assertIn('JSON 構文エラー', out)
 
+    def test_common_validations_and_muni_load_table(self):
+        """共通検算: 衝突マーカー・欠落スクリプト・prev_budget/prev_kessan/kikin/hojo/choki/gikai/ruijiGroup・市区町村load_tableを検証。"""
+        # 1. 衝突マーカーと欠落スクリプト参照は NG
+        html_p = self.dir / 'index.html'
+        orig = html_p.read_text(encoding='utf-8')
+        html_p.write_text(orig + '\n<<<<<<< HEAD\n=======\n>>>>>>> template/main\n', encoding='utf-8')
+        self.assert_ng(self.run_tool('check.py'), '衝突マーカー')
+        html_p.write_text(orig.replace('</style>', '</style>\n<script src="vendor/d3.min.js"></script>', 1), encoding='utf-8')
+        self.assert_ng(self.run_tool('check.py'), '存在しないスクリプト参照(vendor/d3.min.js)')
+        # 2. 繰入金前年度不一致・prev空文字・補助金総額超過・prev_kessan文字列・choki乖離・ken/ruijiGroup・gikai.n
+        self.copy_site()
+        def bad_kikin_prev(rows):
+            rows[0]['prev'] = ''
+        self.edit('data/rev_kikin.json', bad_kikin_prev)
+        self.assert_ng(self.run_tool('check.py'), 'rev_kikin.json 1行目: prev は null または 0 以上の数値')
+        self.copy_site()
+        def bad_prev_kessan(rows):
+            rows[0]['prev_kessan'] = '830,000'
+        self.edit('data/projects.json', bad_prev_kessan)
+        self.assert_ng(self.run_tool('check.py'), 'prev_kessan が数値ではありません')
+        self.copy_site()
+        def drop_r6(obj):
+            obj.pop('R6', None)
+        self.edit('data/choki.json', drop_r6)
+        self.run_tool('build_site.py')
+        self.assert_ng(self.run_tool('check.py'), '最新年度 R6 がありません')
+        self.copy_site()
+        self.cfg(lambda c: c['compare'].update(ruijiGroup=''))
+        self.run_tool('build_site.py')
+        self.assert_ng(self.run_tool('check.py'), 'compare.ruijiGroup が未設定')
+        # 県名取り違えと tax.rate 省略も NG
+        self.copy_site()
+        self.make_real()
+        self.cfg(lambda c: c['municipality'].update(prefecture='佐賀県'))
+        self.assert_ng(self.release(), '団体コード 402311 の都道府県は「福岡県」')
+        self.copy_site()
+        self.make_real()
+        self.cfg(lambda c: c['tax'].pop('rate', None))
+        self.assert_ng(self.release(), 'tax.rate と tax.adjustmentRate は省略せず')
+        # 3. 先頭6行が空の市区町村 Excel（7〜8行目に表題・令6.10.1現在）を load_table が正しく読み、表題・年度違いは止める
+        import sys as _sys
+        _sys.path.insert(0, str(ROOT / 'tools'))
+        import build_compare as bc
+
+        class _FakeSheet:
+            def __init__(self, rows):
+                self._rows = rows
+            def iter_rows(self, values_only=True):
+                return iter(self._rows)
+
+        def _make_muni_rows(title, area_hdr):
+            r_hdr = [None] * 16
+            r_hdr[14] = '団体名'
+            r_hdr[15] = area_hdr
+            r_data = [None] * 16
+            r_data[14] = '402311'
+            r_data[15] = 74.95
+            return [tuple()] * 6 + [(title,), tuple(), tuple(r_hdr)] + [tuple()] * 5 + [tuple(r_data)]
+
+        orig_open = bc.open_wb
+        try:
+            bc.open_wb = lambda fid: [_FakeSheet(_make_muni_rows('概況（都市）', '面積(令6.10.1現在)'))]
+            tbl = bc.load_table('000000000', expected_year='R6', expected_idx=0)
+            self.assertIn('402311', tbl)
+            with self.assertRaises(SystemExit):
+                bc.load_table('000000000', expected_year='R6', expected_idx=1)
+            with self.assertRaises(SystemExit):
+                bc.load_table('000000000', expected_year='R5', expected_idx=0)
+        finally:
+            bc.open_wb = orig_open
+
 
 if __name__ == '__main__':
     unittest.main()

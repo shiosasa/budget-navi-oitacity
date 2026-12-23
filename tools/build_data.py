@@ -36,6 +36,7 @@ INT_FIELDS = {
     'hojo': {'amount', 'page'},
 }
 OPTIONAL_EMPTY_FIELDS = {'prev_budget', 'prev_kessan', 'prev_page', 'page', 'ippan', 'type', 'basis'}
+OPTIONAL_EMPTY_BY_TABLE = {'rev_kikin': {'prev'}}
 
 
 def parse_int(val, fname, row_no, col):
@@ -67,12 +68,13 @@ def read_csv_text(csv_path):
     )
 
 
-def convert_csv(name, allow_empty=False):
+def parse_csv_table(name, allow_empty=False):
     csv_path = DATA_DIR / f'{name}.csv'
     json_path = DATA_DIR / f'{name}.json'
     if not csv_path.exists():
         return None
     int_cols = INT_FIELDS[name]
+    opt_cols = OPTIONAL_EMPTY_FIELDS | OPTIONAL_EMPTY_BY_TABLE.get(name, set())
     rows = []
     text = read_csv_text(csv_path)
     reader = csv.DictReader(io.StringIO(text, newline=''))
@@ -90,12 +92,12 @@ def convert_csv(name, allow_empty=False):
             if col in int_cols:
                 num = parse_int(txt, csv_path.name, row_no, col)
                 if num is None:
-                    if col in OPTIONAL_EMPTY_FIELDS:
+                    if col in opt_cols:
                         continue
                     raise SystemExit(f'{csv_path.name} {row_no}行目 列 "{col}": 必須の数値が空欄です。')
                 item[col] = num
             else:
-                if txt == '' and col in OPTIONAL_EMPTY_FIELDS:
+                if txt == '' and col in opt_cols:
                     continue
                 item[col] = txt
         rows.append(item)
@@ -104,8 +106,7 @@ def convert_csv(name, allow_empty=False):
             f'{csv_path.relative_to(ROOT)} にデータ行がありません（0件のため {json_path.name} は上書きしませんでした）。\n'
             '空配列で上書きしたい場合のみ --allow-empty を付けて実行してください。'
         )
-    json_path.write_text(json.dumps(rows, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
-    return len(rows)
+    return (json_path, rows)
 
 
 def main():
@@ -127,13 +128,18 @@ def main():
     if unknown:
         raise SystemExit(f'未知のテーブル名です: {", ".join(unknown)}\n指定可能: {", ".join(INT_FIELDS)}')
 
-    done = []
+    # まず全対象テーブルの読み込み・検証を済ませてから一括書き込み（途中失敗で部分上書きしない）
+    parsed = []
     for name in targets:
-        n = convert_csv(name, allow_empty=args.allow_empty)
-        if n is not None:
-            done.append(f'{name}.json（{n}件）')
-    if not done:
+        res = parse_csv_table(name, allow_empty=args.allow_empty)
+        if res is not None:
+            parsed.append((name, res[0], res[1]))
+    if not parsed:
         raise SystemExit('変換対象の data/*.csv が見つかりませんでした。')
+    done = []
+    for name, json_path, rows in parsed:
+        json_path.write_text(json.dumps(rows, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+        done.append(f'{name}.json（{len(rows)}件）')
     print('変換完了: ' + ' / '.join(done))
     print('次に python3 tools/build_site.py && python3 tools/check.py --draft を実行してください。')
 

@@ -97,6 +97,14 @@ def hex_to_rgba(hex_color, alpha):
 
 def main():
     cfg = load_config()
+    if not isinstance(cfg, dict):
+        raise SystemExit('site.config.json のルートはオブジェクト（{...}）で指定してください。')
+    for req_sec in ('municipality', 'site', 'theme'):
+        if not isinstance(cfg.get(req_sec), dict):
+            raise SystemExit(f'site.config.json: {req_sec} はオブジェクト（{{...}}）で指定してください（null 不可）。')
+    for opt_sec in ('features', 'operator', 'tax', 'compare', 'kikin', 'gikai'):
+        if opt_sec in cfg and not isinstance(cfg.get(opt_sec), dict):
+            raise SystemExit(f'site.config.json: {opt_sec} はオブジェクト（{{...}}）で指定してください（null 不可）。')
     is_sample = bool(cfg.get('isSample', False))
     site = cfg['site']
     muni = cfg['municipality']
@@ -104,7 +112,7 @@ def main():
     feat = cfg.get('features', {})
     projects_mode = cfg.get('projectsMode', 'all')
 
-    # W5 & W3 & W7: 都道府県ブロック・projectsMode・features・必須キーの検証
+    # W3 & W7: projectsMode・features・必須キーの検証
     if muni.get('category') == 'prefecture' or muni.get('type') in ('都', '道', '府', '県'):
         raise SystemExit('都道府県はこのテンプレートの当面の対象外です（市区町村向け）。')
     if projects_mode not in ALLOWED_PROJECTS_MODES:

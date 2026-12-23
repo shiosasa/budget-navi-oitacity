@@ -217,8 +217,9 @@
   {"fund": "減債基金", "amount": 200000, "prev": 150000, "ippan": 100000}
 ]
 ```
-- 合計が `rev_kan.json` の `繰入金` と一致すること。
+- 合計が `rev_kan.json` の `繰入金` と一致すること（全行に `prev` を入れた場合は前年度合計も一致すること。前年度に繰入があり今年度 0 円になった基金は `"amount": 0` の行として残してください）。
 - 財政調整基金の行には `"type": "zaicho"` を付けてください（予算書上の名称が「財政調整基金繰入金」などの場合でも、サンキー図で一般財源として正しく集計されます）。
+- 特別会計繰入金・公営企業会計繰入金など**基金以外の他会計からの繰入**がある場合は `"type": "kaikei"` を付けてください（画面上で「基金取り崩しの小計」と「繰入金の合計」が分かれて表示されます）。
 - 財政調整基金以外の基金（減債基金や特定目的基金など）の一部・全額を**一般財源に充てている自治体**では、該当行に `"ippan": <一般財源充当額（千円）>` を設定してください（`ippan` がある行はその値が優先され、残額が特定財源に振り分けられます）。
 
 ### `data/exp_kan.json`（歳出・款別）
@@ -233,6 +234,7 @@
 ```
 - 各行で `kenkoku + chihousai + sonota + ippan == amount` であること。
 - 金額の小さい款（労働費・災害復旧費・諸支出金・予備費など）は `group` を `"その他の款"` にまとめ、**12〜13 区分以内**を目安にするとサンキー図が見やすくなります（15 款以上の政令市でも自動で図を縦に広げますが、まとめると視認性が上がります）。
+- 自治体独自の款名（例：`福祉費`・`健康医療費` など）がある場合は、`site.config.json` の `kanDescriptions`（サンキー図の解説用、短い説明にも自動流用されます）に説明を追記してください（短い説明を別にしたい場合は `kanShortDescriptions` も設定可）。`kanDescriptions` に未登録の款があると `check.py` が警告（WARN）を出します。
 
 ### `data/exp_kou.json`（歳出・項別）
 ```json
@@ -254,7 +256,8 @@
 - 項ごとの合計が `exp_kou.json` と一致し、全件合計が予算総額と一致すること。
 - `projectsMode: "excerpt"`（抜粋）の場合は、款・項の名前が `exp_kou.json` にあり、項ごとの合計が項の額を超えないこと。
 - 直すのは `projects.json` だけでよい。`projects.csv` と `kessan_prev.csv` は `build_site.py` が作り直す。
-- 前年度予算・決算が取得できない事業は `prev_budget` / `prev_kessan` / `prev_page` を `null` にする。
+- 前年度予算・決算が取得できない事業は `prev_budget` / `prev_kessan` / `prev_page` を `null` にする（新規事業で前年度額がない場合は `prev_budget: 0`）。`prev_budget` が 1 割超 `null` の場合は `check.py` が警告（WARN）を出す。全件に `prev_budget` を設定した場合は、款ごとの前年度合計が `exp_kan.json` の `prev` と一致するかも自動検算される。
+- 廃止・統合などで前年度にだけ存在し今年度にない目・事業がある場合は、`amount: 0`・`prev_budget` に前年度額を入れた行を追加すると、`projectsMode: "all"` でも款の前年度合計と一致する。
 
 ### `data/population.json`（人口）
 ```json
@@ -362,13 +365,14 @@ python3 tools/build_choki.py
 > [!NOTE]
 > **新年度の決算データが公表されたときの更新方法**：総務省「市町村別決算状況調」に新しい年度（例：`R7`）が公開されたら、`tools/ref/soumu_files.json` の `kessan`・`ruiji_list`・`age` に新年度のファイル ID を追加し、`site.config.json` の `compare.years` を更新してから `build_compare.py`・`build_choki.py`・`build_site.py`・`check.py`・`check.py --release` を順に実行します。
 > - **ファイル ID の調べ方**：総務省の決算状況調・類似団体一覧・年齢階級別人口ページで、対象 Excel のリンク URL をコピーすると `https://www.soumu.go.jp/main_content/<9桁の数字>.xlsx` の形になっています。この 9 桁の数字がファイル ID です（配布元テンプレート側でも毎年度更新予定のため、セクション 6 の手順で `template/main` から取り込むこともできます）。
+> - **`soumu_files.json` の `kessan` 配列（5 表の順）**：`[0]` 概況、`[1]` 歳入、`[2]` 目的別歳出、`[3]` 性質別歳出、`[4]` 積立金・地方債現在高
 
 ### 翌年度の予算に更新するとき
 
 `prev` / `prev_*` は「今年度の 1 つ前の年度」を指します。**持つのは常に 1 年分だけ**で、過去の年度は積み上がりません。更新時は中身を次のように入れ替えます（項目名は変えません）。
 
 1. 更新前の版を残す：`git tag fy2026` のように年度のタグを付けてコミットを記録しておく（上書きした年度は、このタグから見られる）
-2. `site.config.json` の `fiscalYear` / `fiscalYearShort` / `prevFiscalYear` / `prevFiscalYearShort`、`budgetTotalThousand` / `prevBudgetTotalThousand`、出典・説明文・税の年度表記を 1 年進める
+2. `site.config.json` の `fiscalYear` / `fiscalYearShort` / `prevFiscalYear` / `prevFiscalYearShort`、`budgetTotalThousand` / `prevBudgetTotalThousand`、出典・説明文・税の年度表記を 1 年進める（令和 9 年度以降は税制改正に合わせて `tax.kyuyoMinDeduction`（例：`740000`）・`tax.kyuyoMinThreshold`（例：`2200000`）・`tax.spouseIncomeLimitMan`（例：`136`）の 3 項目を必ず更新する）
 3. `data/*.json` を新しい予算書から作り直す。`amount` は新年度、`prev` は**新しい予算書に載っている前年度の額**を使う（款の組み替えがあるため、去年の `amount` をそのまま移さない）
 4. 事業一覧の `prev_budget` / `prev_kessan` / `prev_page` を前年度の予算書・成果説明書から入れ直す。決算がまだ公表されていなければ `prev_kessan` と `prev_page` は `null` にし、公表後に追記する
 5. `og.png` を作り直し、「4. 検算と反映」を実行する
@@ -387,7 +391,7 @@ python3 tools/check.py --release    # 公開前の最終確認（isSample: true 
 
 `--release` は何も書き込みません。2 行目を飛ばすと、画面に載る検算結果が古いままになるため NG になります。
 
-- `tools/ref/kessan_card.json`（総務省「市町村決算カード」から転記）を置くと、決算状況調との 50 項目突き合わせ検算が自動で走ります。
+- `tools/ref/kessan_card.json`（総務省「市町村決算カード」から転記）を置くと、決算状況調との 50 項目突き合わせ検算が自動で走ります（カード上で `－` の項目は `0` と記入。総務省の資料どうしで公表値に差がある項目がある場合は、該当年度内に `"_ignore": {"実質公債費比率": "総務省資料間の公表差のため除外"}` のように理由付きで除外可能）。
 - `tools/ref/josho_tsumitate.json`（決算剰余金の財調積立額）を置くと、財政調整基金の年度末残高増減の検算が自動で走ります。
 - これらの参照ファイルをまだ用意していない場合は、削除すると予算・基金合計の基本検算のみが実行されます。
 
@@ -434,8 +438,22 @@ git fetch template main
 git log main..template/main --oneline
 # 必要な修正だけ cherry-pick で取り込むのが安全です
 git cherry-pick <コミットハッシュ>
-# index.html の埋め込みデータが衝突・上書きされた場合は再同期して検算を通します
+```
+
+衝突（CONFLICT）が出た場合は、`git status` で衝突ファイルを確認し、下の表に従って解消してから `git cherry-pick --continue` を実行します。
+
+| 衝突したファイル | 採用する側 | コマンド例 |
+|---|---|---|
+| `index.html`・`tools/`（`tools/ref/` の自地域ファイルを除く）・`.github/` | **テンプレート側（`--theirs`）**（※ `index.html` を独自編集している場合は先に控えておく） | `git checkout --theirs index.html && git add index.html` |
+| `README.md`・`site.config.json`・`data/`・`docs/hikaku.md`・`tools/ref/kessan_card.json`・`tools/ref/josho_tsumitate.json` | **自地域版（`--ours`）** | `git checkout --ours README.md && git add README.md` |
+| 自地域版で削除したファイル（使わない機能の `data/*.json` や `tools/ref/` など） | **削除のままにする（`git rm`）** | `git rm data/hojo.json` |
+
+取り込み後、`site.config.json` と `data/*.json` から `index.html` を再同期し、検算を通してコミットします。
+
+```bash
 python3 tools/build_site.py && python3 tools/check.py && python3 tools/check.py --release
+git add index.html data/
+git commit -m "テンプレート更新を取り込み・再同期"
 ```
 
 ---

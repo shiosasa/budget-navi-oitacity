@@ -17,8 +17,6 @@ import statistics
 import sys
 import urllib.request
 
-import openpyxl
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from embed import ROOT, embed, load_config, valid_muni_code  # noqa: E402
 
@@ -53,6 +51,10 @@ def fetch(fid):
 
 def open_wb(fid):
     """キャッシュ済み Excel を開く。破損や途中切れなら日本語で案内して止める。"""
+    try:
+        import openpyxl
+    except ImportError:
+        raise SystemExit('openpyxl がインストールされていません。pip install openpyxl を実行してください。')
     p = fetch(fid)
     try:
         return openpyxl.load_workbook(p, read_only=True, data_only=True)
@@ -60,12 +62,73 @@ def open_wb(fid):
         raise SystemExit(f'Excel の読み込みに失敗しました（{p}）: {e}\nファイルを削除して再実行してください。')
 
 
-def load_table(fid):
+MUNI_TABLE_TITLE_PATS = [
+    r'概況',
+    r'歳入',
+    r'目的別',
+    r'性質別',
+    r'積立金|地方債|現在高',
+]
+
+
+def _norm_digits(s):
+    return str(s).translate(str.maketrans('０１２３４５６７８９', '0123456789'))
+
+
+def validate_soumu_files(soumu=None):
+    """soumu_files.json 内で異なる年度・表に同じファイル ID が重複登録されていないか検証する。"""
+    sf = SOUMU_FILES if soumu is None else soumu
+    for sec in ('kessan', 'pref_kessan'):
+        seen = {}
+        for y, body in (sf.get(sec) or {}).items():
+            if not isinstance(body, dict):
+                continue
+            items = []
+            if sec == 'kessan':
+                for kind in ('city', 'town'):
+                    for idx, fid in enumerate(body.get(kind) or []):
+                        items.append((f'{y}.{kind}[{idx}]', str(fid)))
+            else:
+                for k, fid in body.items():
+                    items.append((f'{y}.{k}', str(fid)))
+            for loc, fid in items:
+                if fid in seen:
+                    raise SystemExit(
+                        f'tools/ref/soumu_files.json の {sec} で同じファイル ID（{fid}）が重複しています: '
+                        f'{seen[fid]} と {loc}。年度や表の取り違えがないか確認してください。'
+                    )
+                seen[fid] = loc
+
+
+def load_table(fid, expected_year=None, expected_idx=None):
     """決算状況調の1表を {団体コード: {見出し: 値}} にする。見出しは複数行を '/' でつなぐ。"""
     out = {}
     wb = open_wb(fid)
+    checked_meta = False
     for ws in wb:
         rows = list(ws.iter_rows(values_only=True))
+        if not checked_meta and rows:
+            checked_meta = True
+            head_txt = _norm_digits(' '.join(
+                str(c).replace('\n', '') for r in rows[:16] if r for c in r if c is not None
+            ))
+            if expected_idx is not None and 0 <= expected_idx < len(MUNI_TABLE_TITLE_PATS):
+                pat = MUNI_TABLE_TITLE_PATS[expected_idx]
+                if not re.search(pat, head_txt):
+                    raise SystemExit(
+                        f'総務省ファイル {fid} の表題が想定（{pat}）と一致しません。'
+                        'tools/ref/soumu_files.json の配列順序を確認してください。'
+                    )
+            if expected_year and re.fullmatch(r'R(\d+)', expected_year):
+                exp_n = int(expected_year[1:])
+                fy_hits = {int(m.group(1)) for m in re.finditer(r'令和(\d+)年度', head_txt)}
+                if not fy_hits:
+                    fy_hits = {int(m.group(1)) for m in re.finditer(r'令(\d+)\.10\.1現在', head_txt)}
+                if fy_hits and exp_n not in fy_hits:
+                    raise SystemExit(
+                        f'総務省ファイル {fid} の見出し年度（令和{sorted(fy_hits)}年度）が指定年度（{expected_year}）と一致しません。'
+                        'tools/ref/soumu_files.json のファイル ID を確認してください。'
+                    )
         h = next((i for i, r in enumerate(rows) if r and '団体名' in [str(c).strip() if c else '' for c in r]), None)
         if h is None:
             continue
@@ -145,6 +208,44 @@ RAW = ['ssk', 'kikin_total', 'kikin_zaicho', 'kikin_gensai', 'kikin_tokutei', 'c
 RANK = {'zaiseiryoku': -1, 'keijo': 1, 'jisshitsu_kosai': 1, 'shorai_futan': 1, 'zaicho_ratio': -1}
 
 
+def load_aging_map(age_fid, targets):
+    """年齢階級別人口 Excel の見出し行から列位置を検出し、{団体コード: 高齢化率(%)} を返す。"""
+    ws = open_wb(age_fid).active
+    rows = list(ws.iter_rows(values_only=True))
+    col_code = col_sex = col_total = None
+    cols_65 = []
+    for r in rows[:6]:
+        if not r:
+            continue
+        for j, cell in enumerate(r):
+            if cell is None:
+                continue
+            s = re.sub(r'[\s　]+', '', str(cell))
+            if s == '団体コード' and col_code is None:
+                col_code = j
+            elif s == '性別' and col_sex is None:
+                col_sex = j
+            elif s == '総数' and col_total is None:
+                col_total = j
+            elif re.match(r'^(?:65|70|75|80|85|90|95|100)歳', s) and j not in cols_65:
+                cols_65.append(j)
+    if None in (col_code, col_sex, col_total) or len(cols_65) != 8:
+        raise SystemExit(
+            f'年齢階級別人口（{age_fid}）の見出し列を検出できませんでした'
+            f'（code={col_code}, sex={col_sex}, total={col_total}, 65+列={len(cols_65)}）。'
+        )
+    max_col = max(col_code, col_sex, col_total, max(cols_65))
+    aging = {}
+    for r in rows:
+        if not r or len(r) <= max_col or r[col_sex] != '計':
+            continue
+        c = str(r[col_code])
+        if c in targets and r[col_total]:
+            vals = [num(r[j], dash_as_zero=True) or 0 for j in cols_65]
+            aging[c] = round(sum(vals) / r[col_total] * 100, 1)
+    return aging
+
+
 def main():
     cfg = load_config()
     muni = cfg['municipality']
@@ -156,6 +257,10 @@ def main():
     self_name = muni['name']
     kinrin = cmp_cfg.get('kinrinCodes', {}) if feat.get('kinrin', True) else {}
     ruiji = cmp_cfg.get('ruijiCodes', {}) if feat.get('ruiji', True) else {}
+    if self_code in kinrin:
+        raise SystemExit(f'compare.kinrinCodes に自団体コード（{self_code}）が含まれています。自団体を除いてください。')
+    if self_code in ruiji:
+        raise SystemExit(f'compare.ruijiCodes に自団体コード（{self_code}）が含まれています。自団体を除いてください。')
     group_name = cmp_cfg.get('ruijiGroup', '') if (feat.get('ruiji', True) or feat.get('kikin', True)) else ''
     pref_code = (
         str(muni.get('prefCode', '') or '')
@@ -164,6 +269,7 @@ def main():
     )
     ken_expected = cmp_cfg.get('kenExpectedCount')
 
+    validate_soumu_files()
     req_years = cmp_cfg.get('years') or list(KESSAN)
     years = [y for y in req_years if y in KESSAN]
     if not years:
@@ -234,7 +340,7 @@ def main():
 
     for y in years:
         _, city, town = KESSAN[y]
-        tables = [{**load_table(a), **load_table(b)} for a, b in zip(city, town)]
+        tables = [{**load_table(a, y, idx), **load_table(b, y, idx)} for idx, (a, b) in enumerate(zip(city, town))]
         per = {}
         for c in set(selected) | set(targets) | set(ken_cities):
             if c in tables[0]:
@@ -307,10 +413,8 @@ def main():
         raise SystemExit(f'積立金現在高と内訳の合計が合わない: {bad}')
 
     # 高齢化率（65歳以上の割合）
-    ws = open_wb(age_fid).active
-    for r in ws.iter_rows(values_only=True):
-        if r[3] == '計' and str(r[0]) in targets and r[4]:
-            profile[str(r[0])]['aging'] = round(sum(r[18:26]) / r[4] * 100, 1)
+    for c, ag in load_aging_map(age_fid, targets).items():
+        profile[c]['aging'] = ag
 
     out = {
         'isSample': False,

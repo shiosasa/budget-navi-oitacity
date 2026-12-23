@@ -249,11 +249,11 @@ def contrast_ratio(hex1, hex2='#ffffff'):
 
 
 def parse_fiscal_year_ad(fy_str):
-    """'令和8年度' や '2026年度' から西暦年を返す。解析できなければ None。"""
+    """'令和8年度' や 'R8'・'2026年度' から西暦年を返す。解析できなければ None。"""
     s = str(fy_str or '')
     if '令和元' in s:
         return 2019
-    m = re.search(r'令和\s*(\d+)', s)
+    m = re.search(r'(?:令和|R)\s*(\d+)', s)
     if m:
         return 2018 + int(m.group(1))
     m = re.search(r'(20\d{2})', s)
@@ -269,15 +269,23 @@ def compare_sync_errors(cmp_, cmp_cfg, muni, feat):
     if req_years and cmp_.get('years') != req_years:
         errs.append(f'years が不一致（compare.json={cmp_.get("years")} / config={req_years}）')
     if feat.get('ruiji', True) or feat.get('kikin', True):
-        cfg_grp = cmp_cfg.get('ruijiGroup', '')
-        if cfg_grp and cmp_.get('group') != cfg_grp:
+        cfg_grp = str(cmp_cfg.get('ruijiGroup') or '').strip()
+        if not cfg_grp:
+            errs.append('compare.ruijiGroup が未設定です（類似団体区分を設定してください）')
+        elif cmp_.get('group') != cfg_grp:
             errs.append(f'ruijiGroup が不一致（compare.json="{cmp_.get("group")}" / config="{cfg_grp}"）')
+        if not (cmp_.get('group_total') or 0):
+            errs.append('compare.json の group_total が 0 です（compare.ruijiGroup を確認して build_compare.py を再実行してください）')
     if feat.get('kinrin', True):
         cfg_kinrin = cmp_cfg.get('kinrinCodes', {})
+        if not cfg_kinrin:
+            print('WARN  features.kinrin が ON ですが compare.kinrinCodes が空です（不要なら features.kinrin を false にしてください）', file=sys.stderr)
         if set(cmp_.get('kinrin', [])) != set(cfg_kinrin.keys()):
             errs.append('kinrinCodes が compare.json と不一致（build_compare.py を再実行してください）')
     if feat.get('ruiji', True):
         cfg_ruiji = cmp_cfg.get('ruijiCodes', {})
+        if not cfg_ruiji:
+            print('WARN  features.ruiji が ON ですが compare.ruijiCodes が空です（不要なら features.ruiji を false にしてください）', file=sys.stderr)
         if set(cmp_.get('ruiji', [])) != set(cfg_ruiji.keys()):
             errs.append('ruijiCodes が compare.json と不一致（build_compare.py を再実行してください）')
     names = cmp_.get('names', {})
@@ -289,6 +297,15 @@ def compare_sync_errors(cmp_, cmp_cfg, muni, feat):
     for code, nm in expected_names.items():
         if names.get(code) != nm:
             errs.append(f'比較先の表示名が不一致（{code}: compare.json="{names.get(code)}" / config="{nm}"）')
+    if feat.get('kinrin', True) and feat.get('kenCompare', True) and muni.get('category') in ('city', 'designated'):
+        if not cmp_.get('ken'):
+            if not str(muni.get('prefCode') or '').strip():
+                errs.append('features.kenCompare が ON ですが municipality.prefCode が未設定のためランキングデータ（ken）がありません（prefCode を設定して build_compare.py を再実行してください）')
+            else:
+                errs.append('features.kenCompare が ON ですが compare.json にランキングデータ（ken）がありません（build_compare.py を再実行してください）')
+    if (feat.get('ruiji', True) or feat.get('kikin', True)) and (cmp_.get('group_selected') or 0) > 1:
+        if not cmp_.get('median') or not cmp_.get('rank'):
+            errs.append('compare.json に中央値（median）または順位（rank）がありません（build_compare.py を再実行してください）')
     return errs
 
 
@@ -310,6 +327,8 @@ def og_image_errors(site):
         rel = 'og.png'
     else:
         return []
+    if rel != 'og.png':
+        return [f'site.ogImage のパス（{rel}）はリポジトリ直下の og.png にしてください（GitHub Pages 公開時にサブディレクトリはコピーされません）']
     p = ROOT / rel
     if not p.is_file():
         return [f'site.ogImage が指す画像 {rel} がない']
@@ -376,12 +395,22 @@ def validate_schema(rk, rko, kk, ek, eko, pj, hojo):
     check_rows('rev_kou.json', rko, ['kan', 'kou'], ['amount'])
     check_rows('rev_kikin.json', kk, ['fund'], ['amount'])
     for i, r in enumerate(kk, 1):
-        if isinstance(r, dict) and r.get('ippan') is not None:
+        if not isinstance(r, dict):
+            continue
+        if r.get('ippan') is not None:
             iv = r.get('ippan')
             av = r.get('amount')
             if not isinstance(iv, (int, float)) or isinstance(iv, bool) or iv < 0 or (isinstance(av, (int, float)) and iv > av):
                 errs.append(f'rev_kikin.json {i}行目: ippan は 0〜amount の数値で書いてください（{iv!r}）')
+        if r.get('prev') is not None:
+            pv = r.get('prev')
+            if not isinstance(pv, (int, float)) or isinstance(pv, bool) or pv < 0:
+                errs.append(f'rev_kikin.json {i}行目: prev は null または 0 以上の数値で書いてください（{pv!r}）')
     check_rows('exp_kan.json', ek, ['kan', 'group'], ['amount', 'prev', 'kenkoku', 'chihousai', 'sonota', 'ippan'])
+    all_exp_kans = {r.get('kan') for r in ek if isinstance(r, dict) and r.get('kan')}
+    for i, r in enumerate(ek, 1):
+        if isinstance(r, dict) and r.get('group') != r.get('kan') and r.get('group') in all_exp_kans:
+            errs.append(f'exp_kan.json {i}行目: group（{r.get("group")!r}）が別の款名と重複しています（まとめる場合は "その他の款" 等にしてください）')
     check_rows('exp_kou.json', eko, ['kan', 'kou'], ['amount'])
     # W2: 款の重複チェック
     for fname, rows in (('rev_kan.json', rk), ('exp_kan.json', ek)):
@@ -401,6 +430,13 @@ def validate_schema(rk, rko, kk, ek, eko, pj, hojo):
             if pid in seen:
                 errs.append(f'projects.json {i}行目: id "{pid}" が重複しています')
             seen.add(pid)
+            for pk in ('prev_budget', 'prev_kessan'):
+                pv = p.get(pk)
+                if pv not in (None, ''):
+                    if not isinstance(pv, (int, float)) or isinstance(pv, bool):
+                        errs.append(f'projects.json {i}行目: {pk} が数値ではありません（{pv!r}）')
+                    elif pv < 0:
+                        errs.append(f'projects.json {i}行目: {pk} が負の値です（{pv!r}）')
     return errs
 
 
@@ -434,29 +470,35 @@ def main():
     args = ap.parse_args()
 
     cfg = load_config()
+    if not isinstance(cfg, dict):
+        raise SystemExit('site.config.json のルートはオブジェクト（{...}）で指定してください。')
+    for req_sec in ('municipality', 'site', 'theme'):
+        if not isinstance(cfg.get(req_sec), dict):
+            raise SystemExit(f'site.config.json: {req_sec} はオブジェクト（{{...}}）で指定してください（null 不可）。')
+    for opt_sec in ('features', 'operator', 'tax', 'compare', 'kikin', 'gikai'):
+        if opt_sec in cfg and not isinstance(cfg.get(opt_sec), dict):
+            raise SystemExit(f'site.config.json: {opt_sec} はオブジェクト（{{...}}）で指定してください（null 不可）。')
     is_sample = bool(cfg.get('isSample', False))
     projects_mode = cfg.get('projectsMode', 'all')
     feat = cfg.get('features', {})
     muni = cfg['municipality']
-    site = cfg.get('site', {})
+    site = cfg['site']
     op = cfg.get('operator', {})
     tax = cfg.get('tax', {})
-    theme = cfg.get('theme', {})
+    theme = cfg['theme']
     cmp_cfg = cfg.get('compare', {})
-    mname = muni['name']
-    mcode = str(muni['code'])
+    mname = str(muni.get('name') or '')
+    mcode = str(muni.get('code') or '')
     mcat = muni.get('category', '')
     if mcat == 'prefecture' or muni.get('type') in ('都', '道', '府', '県'):
         raise SystemExit('都道府県はこのテンプレートの当面の対象外です（市区町村向け）。')
     if projects_mode not in ALLOWED_PROJECTS_MODES:
         raise SystemExit(f'projectsMode "{projects_mode}" は無効です（許可値: {", ".join(ALLOWED_PROJECTS_MODES)}）。')
-    if not isinstance(feat, dict):
-        raise SystemExit('site.config.json: features はオブジェクト（{...}）で指定してください。')
     bad_feat = [k for k, v in feat.items() if k not in ALLOWED_FEATURES or not isinstance(v, bool)]
     if bad_feat:
         raise SystemExit(f'site.config.json: features に未知のキーまたは真偽値（true/false）以外の値があります: {", ".join(bad_feat)}')
-    fy = muni['fiscalYear']
-    pfy = muni['prevFiscalYear']
+    fy = str(muni.get('fiscalYear') or '')
+    pfy = str(muni.get('prevFiscalYear') or '')
     tax_name = muni.get('taxName', '市税')
     bond_name = muni.get('bondName', '市債')
     pref_grant = muni.get('prefGrantName', '県支出金')
@@ -493,8 +535,15 @@ def main():
     koufu_to_kenkoku = int(muni.get('koufukinToKenkokuThousand') or 0)
     total = int(muni['budgetTotalThousand'])
     total_prev = int(muni['prevBudgetTotalThousand'])
-    total_oku = f'{total / 100000:,.1f}億円'
-    prev_oku = f'{total_prev / 100000:,.1f}億円'
+    def _fmt_oku(val_thousand):
+        o10 = round(val_thousand / 10000)
+        if o10 >= 100000:
+            cho, rem = divmod(o10, 100000)
+            return f'{cho:,}兆{rem / 10:,.1f}億円' if rem else f'{cho:,}兆円'
+        return f'{o10 / 10:,.1f}億円'
+
+    total_oku = _fmt_oku(total)
+    prev_oku = _fmt_oku(total_prev)
 
     checks = []
 
@@ -670,21 +719,39 @@ def main():
     exp_cat = expected_category_from_code(mcode)
     if exp_cat and mcat != exp_cat:
         cat_errs.append(f'団体コード {mcode} は category="{exp_cat}" であるべきですが "{mcat}" になっています')
+    if re.fullmatch(r'\d{6}', mcode) and not mcode.startswith('99'):
+        pref_idx = int(mcode[:2])
+        pref_list = [
+            '北海道', '青森県', '岩手県', '宮城県', '秋田県', '山形県', '福島県',
+            '茨城県', '栃木県', '群馬県', '埼玉県', '千葉県', '東京都', '神奈川県',
+            '新潟県', '富山県', '石川県', '福井県', '山梨県', '長野県', '岐阜県',
+            '静岡県', '愛知県', '三重県', '滋賀県', '京都府', '大阪府', '兵庫県',
+            '奈良県', '和歌山県', '鳥取県', '島根県', '岡山県', '広島県', '山口県',
+            '徳島県', '香川県', '愛媛県', '高知県', '福岡県', '佐賀県', '長崎県',
+            '熊本県', '大分県', '宮崎県', '鹿児島県', '沖縄県',
+        ]
+        if 1 <= pref_idx <= 47:
+            exp_pref = pref_list[pref_idx - 1]
+            if str(muni.get('prefecture') or '').strip() != exp_pref:
+                cat_errs.append(f'団体コード {mcode} の都道府県は「{exp_pref}」ですが prefecture="{muni.get("prefecture")}" になっています')
     if feat.get('zeikin', True) and mcat in ALLOWED_CATEGORIES:
-        rate = to_rate(tax, 'rate', 0.06)
-        adj = to_rate(tax, 'adjustmentRate', 0.03)
-        if rate is None or adj is None:
-            cat_errs.append('tax.rate / tax.adjustmentRate は 0.06 のような数値で書いてください（"6%" は不可）')
-        elif mcat == 'designated':
-            if not (0.075 <= rate <= 0.09):
-                cat_errs.append(f'政令指定都市の所得割率が想定外（{round(rate * 1000) / 10}%、標準 8%）')
-            if not (0.035 <= adj <= 0.045):
-                cat_errs.append(f'政令指定都市の調整控除率が想定外（{round(adj * 1000) / 10}%、標準 4%）')
+        if tax.get('rate') is None or tax.get('adjustmentRate') is None:
+            cat_errs.append('tax.rate と tax.adjustmentRate は省略せず数値で明記してください（一般市町村・特別区: 0.06 / 0.03、政令市: 0.08 / 0.04）')
         else:
-            if not (0.055 <= rate <= 0.065):
-                cat_errs.append(f'一般市町村・特別区の所得割率が想定外（{round(rate * 1000) / 10}%、標準 6%）')
-            if not (0.025 <= adj <= 0.035):
-                cat_errs.append(f'一般市町村・特別区の調整控除率が想定外（{round(adj * 1000) / 10}%、標準 3%）')
+            rate = to_rate(tax, 'rate', None)
+            adj = to_rate(tax, 'adjustmentRate', None)
+            if rate is None or adj is None:
+                cat_errs.append('tax.rate / tax.adjustmentRate は 0.06 のような数値で書いてください（"6%" は不可）')
+            elif mcat == 'designated':
+                if not (0.075 <= rate <= 0.09):
+                    cat_errs.append(f'政令指定都市の所得割率が想定外（{round(rate * 1000) / 10}%、標準 8%）')
+                if not (0.035 <= adj <= 0.045):
+                    cat_errs.append(f'政令指定都市の調整控除率が想定外（{round(adj * 1000) / 10}%、標準 4%）')
+            else:
+                if not (0.055 <= rate <= 0.065):
+                    cat_errs.append(f'一般市町村・特別区の所得割率が想定外（{round(rate * 1000) / 10}%、標準 6%）')
+                if not (0.025 <= adj <= 0.035):
+                    cat_errs.append(f'一般市町村・特別区の調整控除率が想定外（{round(adj * 1000) / 10}%、標準 3%）')
         kyuchi = tax.get('kyuchi')
         if isinstance(kyuchi, bool) or kyuchi not in KYUCHI_TABLE:
             cat_errs.append(f'tax.kyuchi（級地）は 1・2・3 のいずれかを整数で指定してください（現在: {kyuchi!r}）')
@@ -701,15 +768,98 @@ def main():
                 tv = tax[tk]
                 if not isinstance(tv, (int, float)) or isinstance(tv, bool) or not (lo <= tv <= hi):
                     cat_errs.append(f'tax.{tk} は {lo}〜{hi}{unit} の数値で書いてください（現在: {tv!r}）')
-    # W6: fiscalYear と prevFiscalYear・tax.incomeYearLabel の連続性チェック
+    # W6 & W2: 必須表示項目・fiscalYear / fiscalYearShort・ruijiCriteria 型・R9 税制改正チェック
+    if not str(site.get('name') or '').strip():
+        cat_errs.append('site.name が未設定です')
+    if not fy.strip():
+        cat_errs.append('municipality.fiscalYear が未設定です（例：令和8年度）')
+    if not pfy.strip():
+        cat_errs.append('municipality.prevFiscalYear が未設定です（例：令和7年度）')
+    if not str(muni.get('budgetSourceLabel') or '').strip():
+        cat_errs.append('municipality.budgetSourceLabel が未設定です')
+    rcrit = cmp_cfg.get('ruijiCriteria')
+    if rcrit is not None and (not isinstance(rcrit, list) or not all(isinstance(x, str) for x in rcrit)):
+        cat_errs.append('compare.ruijiCriteria は文字列の配列（[...]）で書いてください')
     fy_ad = parse_fiscal_year_ad(fy)
     pfy_ad = parse_fiscal_year_ad(pfy)
     if fy_ad and pfy_ad and (fy_ad - pfy_ad != 1):
         cat_errs.append(f'municipality.prevFiscalYear（{pfy}）が fiscalYear（{fy}）の前年度ではありません')
+    fy_short = str(muni.get('fiscalYearShort') or '').strip()
+    pfy_short = str(muni.get('prevFiscalYearShort') or '').strip()
+    if not fy_short:
+        cat_errs.append('municipality.fiscalYearShort が未設定です（例：R8）')
+    elif fy_ad and parse_fiscal_year_ad(fy_short) != fy_ad:
+        cat_errs.append(f'municipality.fiscalYearShort（{fy_short}）が fiscalYear（{fy}）と一致しません')
+    if not pfy_short:
+        cat_errs.append('municipality.prevFiscalYearShort が未設定です（例：R7）')
+    elif pfy_ad and parse_fiscal_year_ad(pfy_short) != pfy_ad:
+        cat_errs.append(f'municipality.prevFiscalYearShort（{pfy_short}）が prevFiscalYear（{pfy}）と一致しません')
+    bsl = str(muni.get('budgetSourceLabel') or '')
+    bsl_years = {parse_fiscal_year_ad(m.group(0)) for m in re.finditer(r'令和元|(?:令和|R)\s*\d+|20\d{2}', bsl)}
+    bsl_years.discard(None)
+    if fy_ad and bsl_years and fy_ad not in bsl_years:
+        print(f'WARN  municipality.budgetSourceLabel の年度（{bsl}）が fiscalYear（{fy}）と異なります', file=sys.stderr)
+    for lbl_path, lbl_txt in (
+        ('site.description', site.get('description')),
+        ('site.ogDescription', site.get('ogDescription')),
+        ('projectsLead', cfg.get('projectsLead')),
+        ('operator.disclaimer', op.get('disclaimer')),
+    ):
+        t_str = str(lbl_txt or '')
+        t_years = {parse_fiscal_year_ad(m.group(0)) for m in re.finditer(r'令和元|(?:令和|R)\s*\d+|20\d{2}', t_str)}
+        t_years.discard(None)
+        if fy_ad and t_years and fy_ad not in t_years:
+            print(f'WARN  {lbl_path} に含まれる年度が fiscalYear（{fy}）と異なります', file=sys.stderr)
+    budget_src_years = set()
+    has_budget_src_with_year = False
+    for src_i, src in enumerate(cfg.get('sources') or []):
+        s_lbl = str((src or {}).get('label') or '')
+        if '予算' in s_lbl and '決算' not in s_lbl:
+            s_years = {parse_fiscal_year_ad(m.group(0)) for m in re.finditer(r'令和元|(?:令和|R)\s*\d+|20\d{2}', s_lbl)}
+            s_years.discard(None)
+            if s_years:
+                has_budget_src_with_year = True
+                budget_src_years.update(s_years)
+                allowed_src_years = {y for y in (fy_ad, pfy_ad) if y}
+                if fy_ad and not (s_years & allowed_src_years):
+                    print(f'WARN  sources[{src_i}].label の年度（{s_lbl}）が fiscalYear（{fy}）と異なります', file=sys.stderr)
+    if fy_ad and has_budget_src_with_year and fy_ad not in budget_src_years:
+        print(f'WARN  sources の予算書出典に fiscalYear（{fy}）が含まれていません', file=sys.stderr)
+    builtin_kan_descs = {
+        '民生費', '保健福祉費', 'こども育成費', '環境費', '経済観光文化費', '港湾費',
+        '市民費', '住宅都市費', '道路下水道費', '労働費', '災害復旧費', '諸支出金',
+        '予備費', '教育費', '衛生費', '総務費', '土木費', '警察費', '公債費',
+        '商工費', '消防費', '農林水産業費', '議会費',
+    }
+    kan_descs = cfg.get('kanDescriptions') if isinstance(cfg.get('kanDescriptions'), dict) else {}
+    missing_kan_descs = [
+        r['kan'] for r in ek
+        if r.get('kan') and r['kan'] not in builtin_kan_descs
+        and r['kan'] not in kan_descs
+    ]
+    if missing_kan_descs:
+        print(
+            f'WARN  exp_kan.json の款「{"・".join(missing_kan_descs)}」の説明が未登録です。'
+            'site.config.json の kanDescriptions に説明を追記してください（短い説明を分ける場合は kanShortDescriptions も設定可）',
+            file=sys.stderr,
+        )
     if feat.get('zeikin', True) and tax.get('incomeYearLabel'):
         inc_ad = parse_fiscal_year_ad(tax.get('incomeYearLabel'))
         if fy_ad and inc_ad and (fy_ad - inc_ad != 1):
             cat_errs.append(f'tax.incomeYearLabel（{tax.get("incomeYearLabel")}）が fiscalYear（{fy}）の前年ではありません')
+    if feat.get('zeikin', True) and fy_ad and fy_ad >= 2027:
+        r9_bad = []
+        kmd = tax.get('kyuyoMinDeduction')
+        if kmd is None or (isinstance(kmd, (int, float)) and kmd <= 650000):
+            r9_bad.append('kyuyoMinDeduction（例：740000）')
+        kmt = tax.get('kyuyoMinThreshold')
+        if kmt is None or (isinstance(kmt, (int, float)) and kmt <= 1900000):
+            r9_bad.append('kyuyoMinThreshold（例：2200000）')
+        sil = tax.get('spouseIncomeLimitMan')
+        if sil is None or (isinstance(sil, (int, float)) and sil <= 123):
+            r9_bad.append('spouseIncomeLimitMan（例：136）')
+        if r9_bad:
+            cat_errs.append(f'令和9年度（2027年度）以降の税制改正に合わせて {"・".join(r9_bad)} を更新してください')
     add(g0, '自治体区分・団体コード・個人住民税率/調整控除/級地が整合している', len(cat_errs) == 0, 1, f'category={mcat}, code={mcode}' if not cat_errs else '、'.join(cat_errs))
 
     word_errs = wording_errors(cfg)
@@ -717,7 +867,11 @@ def main():
 
     # W4 & W6 & W7 & C1: 有効タブのデータ存在・必須項目・compare.json 整合チェック
     req_bad = []
-    latest_pop = max(pop, key=lambda r: str(r.get('date') or '')) if pop else None
+    def _pop_date_key(r):
+        m = re.fullmatch(r'(\d{4})-(\d{1,2})-(\d{1,2})', str(r.get('date') or ''))
+        return (int(m.group(1)), int(m.group(2)), int(m.group(3))) if m else (0, 0, 0)
+
+    latest_pop = max(pop, key=_pop_date_key) if pop else None
     if not latest_pop or not latest_pop.get('population') or int(latest_pop['population']) <= 0:
         req_bad.append('population.json の人口が未設定')
     else:
@@ -736,6 +890,10 @@ def main():
             else:
                 if fy_ad and not (fy_ad - 2 <= dt_obj.year <= fy_ad + 1):
                     req_bad.append(f'population.json の基準日（{pop_date}）が対象年度（{fy}）と大きくずれている')
+    if feat.get('kinrin', True) and mcode in (cmp_cfg.get('kinrinCodes') or {}):
+        req_bad.append(f'compare.kinrinCodes に自団体コード（{mcode}）が含まれています')
+    if feat.get('ruiji', True) and mcode in (cmp_cfg.get('ruijiCodes') or {}):
+        req_bad.append(f'compare.ruijiCodes に自団体コード（{mcode}）が含まれています')
     if use_cmp and cmp_ is None:
         req_bad.append('比較/基金タブが ON だが data/compare.json がない')
     if use_choki and choki is None:
@@ -753,8 +911,13 @@ def main():
             cmp_pop = cmp_['series'][cmp_['self']].get(latest_y, {}).get('pop') if latest_y else None
             if latest_pop and latest_pop.get('population') and cmp_pop:
                 ratio = int(latest_pop['population']) / cmp_pop
-                if not (0.5 <= ratio <= 2.0):
-                    req_bad.append(f'population.json（{int(latest_pop["population"]):,}人）と総務省人口（{cmp_pop:,}人）が大きく乖離している')
+                if not (0.85 <= ratio <= 1.15):
+                    req_bad.append(f'population.json（{int(latest_pop["population"]):,}人）と総務省人口（{cmp_pop:,}人）が15%超乖離している')
+                elif not (0.95 <= ratio <= 1.05):
+                    print(
+                        f'WARN  population.json（{int(latest_pop["population"]):,}人）と総務省人口（{cmp_pop:,}人）が5%超乖離しています（差: {(ratio - 1) * 100:+.1f}%）',
+                        file=sys.stderr,
+                    )
     # W2: 事業名・事業 ID の参照整合（黙って消えるのを防ぐ）
     if pj:
         pj_names = {p['name'] for p in pj}
@@ -773,6 +936,12 @@ def main():
             bad_gk = [k for k in gikai if k != '_meta' and k not in pj_ids]
             if bad_gk:
                 req_bad.append(f'gikai.json の事業 ID が projects.json にない（{"、".join(bad_gk[:5])}）')
+            bad_gk_n = [
+                k for k, v in gikai.items()
+                if k != '_meta' and (not isinstance(v, dict) or not isinstance(v.get('n'), int) or isinstance(v.get('n'), bool) or v['n'] < 1)
+            ]
+            if bad_gk_n:
+                req_bad.append(f'gikai.json の件数 n が 1 以上の整数でない項目があります（{"、".join(bad_gk_n[:5])}）')
     add(g0, '有効なタブのデータ・比較設定・必須項目がすべて揃っている', len(req_bad) == 0, 1, 'すべて正常' if not req_bad else '、'.join(req_bad))
 
     # C1 & C3: index.html の robots タグと埋め込みデータ同期チェック
@@ -781,6 +950,22 @@ def main():
     expected_robots = 'noindex, nofollow' if is_sample else 'index, follow'
     robots_ok = (len(robots_tags) == 1 and robots_tags[0] == expected_robots)
     add(g0, 'index.html の robots メタタグが 1 つで isSample と一致', robots_ok, 1, f'{robots_tags}（期待: {expected_robots}）')
+
+    html_errs = []
+    if re.search(r'^(?:<<<<<<< |=======$|>>>>>>> )', html_text, flags=re.M):
+        html_errs.append('Git の衝突マーカー（<<<<<<< 等）が残存')
+    for m_src in re.finditer(r'<script[^>]+src="([^"]+)"', html_text):
+        src_val = m_src.group(1).strip()
+        if src_val and not re.match(r'^https?://', src_val):
+            if not (ROOT / src_val.split('?')[0]).is_file():
+                html_errs.append(f'存在しないスクリプト参照({src_val})')
+    add(
+        g0,
+        'index.html に衝突マーカー残存・欠落スクリプト参照がない',
+        len(html_errs) == 0,
+        1,
+        '正常' if not html_errs else '、'.join(html_errs) + '（docs/fork-guide.md のセクション 6 を参照し、テンプレート側の index.html を採用して再同期してください）',
+    )
 
     stale = []
     if extract_script(html_text, 'site-config') != f'window.SITE_CONFIG = {safe_json(cfg)};':
@@ -880,7 +1065,7 @@ def main():
     # C4 & 優先度高1: 繰入金の一般財源分。各行に ippan があればそれを優先し、無ければ type=="zaicho"（無ければ完全一致「財政調整基金」）を一般財源とする
     has_typed = any(r.get('type') == 'zaicho' for r in kk)
     zaicho_partial = [r for r in kk if '財政調整' in str(r.get('fund', '')) and r.get('fund') != '財政調整基金' and r.get('type') != 'zaicho' and r.get('ippan') is None]
-    bad_kikin_type = [r.get('type') for r in kk if r.get('type') not in (None, '', 'zaicho', 'other')]
+    bad_kikin_type = [r.get('type') for r in kk if r.get('type') not in (None, '', 'zaicho', 'other', 'kaikei')]
     zaicho_in = 0
     for r in kk:
         if r.get('ippan') is not None:
@@ -917,6 +1102,50 @@ def main():
             sp[(p['kan'], p['kou'])] += p['amount']
         ok = [r for r in eko if sp[(r['kan'], r['kou'])] == r['amount']]
         add(g, '歳出の項ごとに、事業の合計＝項の額', len(ok) == len(eko), len(eko), f'{len(ok)}/{len(eko)}')
+        has_prev_b = [p for p in pj if p.get('prev_budget') not in (None, '')]
+        miss_prev_b = [p for p in pj if p.get('prev_budget') in (None, '')]
+        if has_prev_b and miss_prev_b and len(miss_prev_b) / max(1, len(pj)) > 0.1:
+            print(
+                f'WARN  事業一覧の前年度予算額（prev_budget）に {len(miss_prev_b)}/{len(pj)}件の null があります'
+                '（PDF の「△」付き減少額の読み落とし等がないか確認してください。新規事業は 0 にしてください）',
+                file=sys.stderr,
+            )
+        if has_prev_b:
+            sp_prev_kan = defaultdict(int)
+            kan_has_null = set()
+            for p in pj:
+                if p.get('prev_budget') in (None, ''):
+                    kan_has_null.add(p['kan'])
+                else:
+                    sp_prev_kan[p['kan']] += p['prev_budget']
+            check_ek = [r for r in ek if r['kan'] not in kan_has_null]
+            null_ek = [r for r in ek if r['kan'] in kan_has_null]
+            ok_prev_kan = [r for r in check_ek if sp_prev_kan[r['kan']] == r['prev']]
+            bad_prev_kan = [
+                f"{r['kan']}（差:{sp_prev_kan[r['kan']] - r['prev']:+,}）"
+                for r in check_ek if sp_prev_kan[r['kan']] != r['prev']
+            ]
+            over_null_kan = [
+                f"{r['kan']}（入力計:{sp_prev_kan[r['kan']]:,}＞款前年度:{r['prev']:,}）"
+                for r in null_ek if sp_prev_kan[r['kan']] > r['prev']
+            ]
+            skip_names = '・'.join(r['kan'] for r in null_ek[:5]) + ('ほか' if len(null_ek) > 5 else '')
+            skip_note = f'（ほか{len(null_ek)}款[{skip_names}]は null を含むため上限のみ照合）' if null_ek else ''
+            all_bad = bad_prev_kan + over_null_kan
+            title_prev = (
+                '歳出の款ごとに、事業の前年度予算額の合計＝款の前年度額'
+                if check_ek else
+                '歳出の款ごとに、事業の前年度予算額の合計≦款の前年度額（上限のみ確認）'
+            )
+            detail_head = f'{len(ok_prev_kan)}/{len(check_ek)}{skip_note}' if check_ek else f'全{len(null_ek)}款に null を含むため上限のみ確認'
+            add(
+                g,
+                title_prev,
+                len(all_bad) == 0,
+                len(ek),
+                detail_head
+                + ('。不一致：' + '、'.join(all_bad[:5]) + '（廃止・統合で前年度のみにある目・事業は amount: 0・prev_budget に前年度額を入れた行を追加してください）' if all_bad else ''),
+            )
     elif projects_mode == 'excerpt':
         s = sum(p['amount'] for p in pj)
         add(g, f'主要事業一覧（抜粋 {len(pj)}件）の合計≦予算書の総額', 0 < s <= total, 1, f'{s:,}千円（総額の{s / total * 100:.1f}%）')
@@ -927,19 +1156,65 @@ def main():
         bad = [f'{k}/{ko}' + ('（予算書の款・項にない）' if (k, ko) not in limit else '（項の額を超える）')
                for (k, ko), v in sp.items() if v > limit.get((k, ko), -1)]
         add(g, '主要事業の款・項が予算書にあり、項ごとの合計≦項の額', not bad, len(sp), f'{len(sp) - len(bad)}/{len(sp)}' + ('。不一致：' + '、'.join(bad[:5]) if bad else ''))
+        has_prev_ex = [p for p in pj if p.get('prev_budget') not in (None, '')]
+        if has_prev_ex:
+            sp_prev_kan = defaultdict(int)
+            for p in has_prev_ex:
+                sp_prev_kan[p['kan']] += p['prev_budget']
+            ek_prev = {r['kan']: r['prev'] for r in ek}
+            bad_prev = [
+                f'{k}({v:,}>{ek_prev.get(k, 0):,})'
+                for k, v in sp_prev_kan.items() if v > ek_prev.get(k, 0)
+            ]
+            add(
+                g,
+                '主要事業の款ごとの前年度予算額の合計≦款の前年度額',
+                not bad_prev,
+                len(sp_prev_kan),
+                f'{len(sp_prev_kan) - len(bad_prev)}/{len(sp_prev_kan)}' + ('。超過：' + '、'.join(bad_prev[:5]) if bad_prev else ''),
+            )
+    if pj and feat.get('prevKessan', True):
+        for p in pj:
+            pk = p.get('prev_kessan')
+            pb = p.get('prev_budget')
+            if isinstance(pk, (int, float)) and not isinstance(pk, bool) and isinstance(pb, (int, float)) and not isinstance(pb, bool) and pb > 0:
+                ratio = pk / pb
+                if ratio > 3.0 or (pk > 0 and ratio < 0.1):
+                    print(
+                        f'WARN  事業「{p["name"]}」の前年度決算額（{pk:,}千円）が前年度当初予算額（{pb:,}千円）の{ratio * 100:.0f}%です（桁違いがないか確認してください）',
+                        file=sys.stderr,
+                    )
 
     s = sum(k['amount'] for k in kk)
     kuri_row = next((r for r in rk if r['kan'] == '繰入金'), None)
     if kuri_row is not None:
         add(g, '基金の取り崩しなど（繰入金）の内訳の合計＝繰入金の款の額', s == kuri_row['amount'], 1, f'{s:,}千円')
+        has_all_kk_prev = bool(kk) and all(k.get('prev') is not None for k in kk)
+        if has_all_kk_prev:
+            s_prev = sum(k['prev'] for k in kk)
+            add(g, '基金の取り崩しなど（繰入金）の前年度内訳の合計＝前年度繰入金の款の額', s_prev == kuri_row['prev'], 1, f'{s_prev:,}千円（款の前年度：{kuri_row["prev"]:,}千円）')
+        elif any(k.get('prev') is not None for k in kk):
+            s_prev_part = sum(k['prev'] for k in kk if k.get('prev') is not None)
+            if s_prev_part > kuri_row['prev']:
+                add(g, '基金の取り崩しなど（繰入金）の前年度内訳の合計≦前年度繰入金の款の額', False, 1, f'部分合計 {s_prev_part:,}千円 が款の前年度 {kuri_row["prev"]:,}千円を超過')
     kikin_errs = []
     if zaicho_partial and not has_typed:
         names_p = '・'.join(str(r.get('fund')) for r in zaicho_partial)
         kikin_errs.append(f'「{names_p}」は "type": "zaicho"（または "ippan"）を付けるか「財政調整基金」に揃えてください')
     if bad_kikin_type:
-        kikin_errs.append(f'rev_kikin.json の type が不正（許可値: zaicho / other）: {bad_kikin_type}')
+        kikin_errs.append(f'rev_kikin.json の type が不正（許可値: zaicho / other / kaikei）: {bad_kikin_type}')
     if kk:
         add(g, '繰入金内訳の財政調整基金区分が明示・一致している', len(kikin_errs) == 0, len(kk), '正常' if not kikin_errs else '、'.join(kikin_errs))
+    if use_hojo and hojo:
+        over_total = [f'{h["name"]}({h["amount"]:,}千円)' for h in hojo if h['amount'] > total]
+        add(g, f'補助金一覧（{len(hojo)}件）の金額が予算総額を超えていない', not over_total, len(hojo), '正常' if not over_total else '超過：' + '、'.join(over_total[:5]))
+        if pj:
+            pj_amt = defaultdict(int)
+            for p in pj:
+                pj_amt[p['name']] += p['amount']
+            for h in hojo:
+                if h['proj'] in pj_amt and h['amount'] > pj_amt[h['proj']]:
+                    print(f'WARN  補助金「{h["name"]}」（{h["amount"]:,}千円）が対応事業「{h["proj"]}」（{pj_amt[h["proj"]]:,}千円）を超えています', file=sys.stderr)
 
     # --- 2. 決算の比較（総務省 市町村別決算状況調） ---
     if cmp_:
@@ -962,6 +1237,33 @@ def main():
             add(g, '積立金（基金）の現在高＝財政調整基金＋減債基金＋その他特定目的基金', n > 0 and ok_cnt == n, n, f'{ok_cnt}/{n}（{len(tg)}団体×{len(ys)}年度）')
 
             me_code = str(cmp_.get('self') or muni['code'])
+            if choki and me_code in cmp_.get('series', {}):
+                choki_errs = []
+                choki_n = 0
+                if ys[-1] not in choki:
+                    choki_errs.append(f'最新年度 {ys[-1]} がありません（build_choki.py を再実行してください）')
+                common_keys = ('zaiseiryoku', 'keijo', 'jisshitsu_kosai', 'shorai_futan', 'ssk', 'kikin_zaicho', 'kikin_total', 'chihosai')
+                for y in ys:
+                    if y not in choki or y not in cmp_['series'][me_code]:
+                        continue
+                    cv, dv = cmp_['series'][me_code][y], choki[y]
+                    if not isinstance(dv, dict):
+                        continue
+                    for ck in common_keys:
+                        a_v, b_v = cv.get(ck), dv.get(ck)
+                        if a_v is None or b_v is None:
+                            continue
+                        choki_n += 1
+                        tol = 0.01 if ck in ('zaiseiryoku', 'keijo', 'jisshitsu_kosai', 'shorai_futan') else 0
+                        if abs(a_v - b_v) > tol:
+                            choki_errs.append(f'{y}.{ck}(choki={b_v} != compare={a_v})')
+                add(
+                    g,
+                    '長期推移データ（choki.json）の最新年度・共通指標が compare.json と一致',
+                    len(choki_errs) == 0 and choki_n > 0,
+                    choki_n,
+                    f'{choki_n}/{choki_n} 一致' if not choki_errs else '、'.join(choki_errs[:5]),
+                )
             if card and me_code in cmp_.get('series', {}):
                 card_code = str(card.get('_meta', {}).get('code') or '')
                 if card_code and card_code != mcode:
@@ -979,25 +1281,47 @@ def main():
                         ('chihosai', '地方債現在高'), ('tannendo', '単年度収支'), ('jisshitsu_tannendo', '実質単年度収支'),
                     ]
                     n, ok_cnt, bad = 0, 0, []
+                    matched_years = 0
+                    ignored_notes = []
                     for y in ys:
                         if y not in card or y not in cmp_['series'][me_code]:
                             continue
+                        matched_years += 1
                         if not isinstance(card[y], dict):
                             bad.append(f'{y}（決算カードの形式不正）')
                             n += 1
                             continue
-                        for a, b in pairs:
+                        ign = card[y].get('_ignore') or {}
+                        if not isinstance(ign, dict):
+                            bad.append(f'{y}（_ignore は辞書で書いてください）')
                             n += 1
-                            if b in card[y] and cmp_['series'][me_code][y].get(a) == card[y].get(b):
+                            continue
+                        for a, b in pairs:
+                            if b in ign:
+                                reason = str(ign[b] or '').strip()
+                                if not reason:
+                                    n += 1
+                                    bad.append(f'{y} {b}（_ignore に理由が未記入）')
+                                else:
+                                    ignored_notes.append(f'{y} {b}＝{reason}')
+                                continue
+                            n += 1
+                            v_cmp = cmp_['series'][me_code][y].get(a)
+                            v_card = card[y].get(b)
+                            if b in card[y] and (
+                                (a == 'zaiseiryoku' and isinstance(v_cmp, (int, float)) and isinstance(v_card, (int, float)) and round(float(v_cmp), 2) == round(float(v_card), 2))
+                                or v_cmp == v_card
+                            ):
                                 ok_cnt += 1
                             else:
                                 bad.append(f'{y} {b}')
+                    ign_txt = f'（除外{len(ignored_notes)}件：{"、".join(ignored_notes[:5])}）' if ignored_notes else ''
                     add(
                         g,
                         f'{mname}の値が、別の資料（総務省「市町村決算カード」）の値と一致',
                         n > 0 and ok_cnt == n,
                         n,
-                        ('対象年度が一致しません（0件）' if n == 0 else f'{ok_cnt}/{n}（{len(pairs)}項目×{len(ys)}年度）')
+                        ('対象年度が一致しません（0件）' if n == 0 else f'{ok_cnt}/{n}（{len(pairs)}項目×{matched_years}年度）{ign_txt}')
                         + ('。不一致：' + '、'.join(bad) if bad else ''),
                     )
 
@@ -1088,6 +1412,15 @@ def main():
         has_credit = (isinstance(cr, str) and bool(cr.strip())) or (isinstance(cr, dict) and bool(str(cr.get('upstreamName') or '').strip()))
         if not has_credit:
             lic_errs.append('site.config.json の credits（画面上の本家への帰属表記）が空')
+        readme_p = ROOT / 'README.md'
+        if not readme_p.is_file():
+            lic_errs.append('README.md がない')
+        else:
+            rm_txt = readme_p.read_text(encoding='utf-8', errors='ignore')
+            if '非公式' not in rm_txt:
+                lic_errs.append('README.md に非公式である旨の記載がない')
+            if not any(k in rm_txt for k in ('komoro-budget', 'local-budget-navi', 'LICENSE', 'MIT')):
+                lic_errs.append('README.md にライセンス・帰属表記への言及がない')
         results.append({
             'ok': len(lic_errs) == 0,
             'label': 'ライセンス・帰属表記（LICENSE / NOTICE / credits）が揃っている',
