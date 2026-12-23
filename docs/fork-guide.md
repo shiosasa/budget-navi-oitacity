@@ -443,7 +443,7 @@ python3 tools/build_site.py && python3 tools/check.py && python3 tools/check.py 
 ## 7. リリース前チェックリスト
 
 ### 設定・コンプライアンス
-- [ ] `LICENSE` の元の著作権表示（`Copyright (c) 2026 Yuji Yamada`・MIT License 本文）と `NOTICE`・`vendor/d3-LICENSE` を削除していない（自地域の変更点を `NOTICE` に追記するのは可）
+- [ ] `LICENSE` の元の著作権表示（`Copyright (c) 2026 Yuji Yamada`・MIT License 本文）と `NOTICE` を削除していない（自地域の変更点を `NOTICE` に追記するのは可）
 - [ ] `site.config.json` の `isSample` を `false` にし、「サンプル市」やプレースホルダー文言が残っていない
 - [ ] 非公式である旨（自治体の公式サイトではなく、原著作者や特定政党の公認プロジェクトでもないこと）が伝わる表記になっている
 - [ ] 運営者名と、必要な立場開示（議員・会派・後援会等）を記載した

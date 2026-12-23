@@ -26,7 +26,7 @@ Verbatim trailing note from upstream `LICENSE`:
 - **Historical `data/` and `og.png` in Git history**: Commits inherited from
   `komoro-budget` contain `data/` and `og.png` derived from public documents of
   Komoro City, which are **not** covered by the MIT License.
-- **`vendor/d3.min.js`**: ISC License — Copyright 2010-2023 Mike Bostock (`vendor/d3-LICENSE`).
+- **Historical `vendor/d3.min.js` in Git history**: Upstream commits bundled D3.js (ISC License — Copyright 2010-2023 Mike Bostock, with bundled third-party sub-modules). Current `local-budget-navi` removed the D3.js dependency and deleted `vendor/`.
 
 ## 2. Modifications and Additions in This Template (`local-budget-navi`)
 

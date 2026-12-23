@@ -29,7 +29,7 @@
 - 「○○市の公式サイトではない（非公式）」こと、および運営者情報（現職議員・会派・後援会等の場合はその立場の開示）を `site.config.json` の `operator` に明記する。各地域版は有志がそれぞれの責任・名称で公開する独立したサイトであり、原著作者や特定政党の公認プロジェクトではない。
 - 特定の政党・会派・候補者の宣伝や批判になる表現を混ぜない。事実に即した中立的な解説のみを記載する。
 - テンプレート同梱の架空「サンプル市」のデータ・配色・プレースホルダー `og.png` をそのまま公開しない。
-- **`LICENSE` の原著作者の著作権表示（`Copyright (c) 2026 Yuji Yamada`）および MIT License 本文と、`NOTICE`・`vendor/d3-LICENSE` は削除しないこと**（fork 運営者の著作権行を `LICENSE` に追記したり、自地域の変更点を `NOTICE` に追記するのは可）。
+- **`LICENSE` の原著作者の著作権表示（`Copyright (c) 2026 Yuji Yamada`）および MIT License 本文と、`NOTICE` は削除しないこと**（fork 運営者の著作権行を `LICENSE` に追記したり、自地域の変更点を `NOTICE` に追記するのは可）。
 - （fork 先で作業する場合）本家（`thunder-19900512/komoro-budget`）やテンプレート配布元（`bakumon-mirai/local-budget-navi`）へ直接 push や PR を出さない。操作対象は利用者自身の fork のみ。
 
 ### 4. `index.html` の直接編集に関する注意
@@ -61,7 +61,7 @@ python3 -m http.server 8000
 ## ディレクトリ構成
 
 - `site.config.json`: 自治体名・年度・配色・機能 ON/OFF・税率・比較対象コード・出典・運営者情報
-- `index.html`: 静的サイト本体（単一 HTML + `vendor/d3.min.js`）
+- `index.html`: 静的サイト本体（単一 HTML・外部 JS ライブラリ依存なし）
 - `data/`: 予算・決算比較・事業・補助金・議会言及・検算結果の JSON / CSV
 - `tools/`: 同期・検算・総務省データ取得・PDF 抽出参考スクリプト
 - `tools/ref/`: 検算用の参照ファイル（`kessan_card.json`, `josho_tsumitate.json`）

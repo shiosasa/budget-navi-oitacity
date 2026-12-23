@@ -40,7 +40,6 @@ jobs:
         run: |
           mkdir -p _site/data
           cp index.html og.png LICENSE NOTICE _site/
-          cp -r vendor _site/
           python3 - <<'PY'
           import json, pathlib, shutil
           cfg = json.loads(pathlib.Path('site.config.json').read_text(encoding='utf-8'))

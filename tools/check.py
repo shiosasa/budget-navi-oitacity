@@ -1075,7 +1075,7 @@ def main():
             'detail': '最新' if fresh else '古い検算結果が残っています。先に python3 tools/check.py（--release なし）を実行してください',
         })
         lic_errs = []
-        lic_p, notice_p, d3_p = ROOT / 'LICENSE', ROOT / 'NOTICE', ROOT / 'vendor/d3-LICENSE'
+        lic_p, notice_p = ROOT / 'LICENSE', ROOT / 'NOTICE'
         if not lic_p.is_file():
             lic_errs.append('LICENSE がない')
         else:
@@ -1084,15 +1084,13 @@ def main():
                 lic_errs.append('LICENSE に原著作者（Yuji Yamada）または MIT License 本文がない')
         if not notice_p.is_file() or not notice_p.read_text(encoding='utf-8', errors='ignore').strip():
             lic_errs.append('NOTICE がないまたは空')
-        if not d3_p.is_file() or 'Bostock' not in d3_p.read_text(encoding='utf-8', errors='ignore'):
-            lic_errs.append('vendor/d3-LICENSE がないまたは内容が不正')
         cr = cfg.get('credits')
         has_credit = (isinstance(cr, str) and bool(cr.strip())) or (isinstance(cr, dict) and bool(str(cr.get('upstreamName') or '').strip()))
         if not has_credit:
             lic_errs.append('site.config.json の credits（画面上の本家への帰属表記）が空')
         results.append({
             'ok': len(lic_errs) == 0,
-            'label': 'ライセンス・帰属表記（LICENSE / NOTICE / vendor/d3-LICENSE / credits）が揃っている',
+            'label': 'ライセンス・帰属表記（LICENSE / NOTICE / credits）が揃っている',
             'detail': 'すべて正常' if not lic_errs else '、'.join(lic_errs),
         })
 
