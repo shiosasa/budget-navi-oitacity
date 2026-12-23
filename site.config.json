@@ -1,22 +1,22 @@
 {
-  "isSample": true,
+  "isSample": false,
   "projectsMode": "all",
   "site": {
-    "name": "まるっと予算ナビ＠サンプル市",
-    "shortName": "サンプル市の予算",
-    "badge": "サンプル",
-    "description": "サンプル市の令和8年度一般会計当初予算（300.0億円）が、どこから入り何に使われるかを図で見られる非公式ページ。近隣の市町や全国の似た市との決算の比較も。",
-    "ogDescription": "サンプル市の公開資料をもとに作成した非公式ページです（テンプレート用サンプルデータ）。",
-    "url": "https://example.github.io/local-budget-navi/",
-    "ogImage": "https://example.github.io/local-budget-navi/og.png",
-    "repoUrl": "https://github.com/bakumon-mirai/local-budget-navi",
-    "issuesUrl": "https://github.com/bakumon-mirai/local-budget-navi/issues",
+    "name": "まるっと予算ナビ＠大分市",
+    "shortName": "大分市の予算",
+    "badge": "令和8年度",
+    "description": "大分市の令和8年度一般会計当初予算（2,232.6億円）が、どこから入り何に使われるかを図で見られる非公式ページ。市民税の計算シミュレーションも確認できます。",
+    "ogDescription": "大分市の公開資料をもとに作成した非公式の予算可視化ページです。",
+    "url": "https://shiosasa.github.io/budget-navi-oitacity/",
+    "ogImage": "https://shiosasa.github.io/budget-navi-oitacity/og.png",
+    "repoUrl": "https://github.com/shiosasa/budget-navi-oitacity",
+    "issuesUrl": "https://github.com/shiosasa/budget-navi-oitacity/issues",
     "iconEmoji": "📊"
   },
   "municipality": {
-    "name": "サンプル市",
-    "shortName": "サンプル",
-    "prefecture": "サンプル県",
+    "name": "大分市",
+    "shortName": "大分",
+    "prefecture": "大分県",
     "prefectureShort": "県",
     "type": "市",
     "category": "city",
@@ -24,37 +24,37 @@
     "taxName": "市税",
     "bondName": "市債",
     "prefGrantName": "県支出金",
-    "code": "992011",
-    "prefCode": "99",
+    "code": "442011",
+    "prefCode": "44",
     "fiscalYear": "令和8年度",
     "fiscalYearShort": "R8",
     "prevFiscalYear": "令和7年度",
     "prevFiscalYearShort": "R7",
-    "budgetSourceLabel": "サンプル市「令和8年度一般会計当初予算書」（架空サンプル）",
-    "budgetTotalThousand": 30000000,
-    "prevBudgetTotalThousand": 28500000,
+    "budgetSourceLabel": "大分市「令和8年度一般会計予算に関する説明書」",
+    "budgetTotalThousand": 223255000,
+    "prevBudgetTotalThousand": 226650000,
     "taxToOtherThousand": 0,
     "koufukinToKenkokuThousand": 0
   },
   "operator": {
-    "name": "運営者名（site.config.json で書き換えてください）",
+    "name": "「となりの政治」しおぱん",
     "disclosure": "",
-    "disclaimer": "このページはサンプル市の公式サイトではありません。数字は当初予算（年度はじめの計画）であり、年度途中の補正予算や決算とは異なります。汎用テンプレートの動作確認用に作成した架空のサンプルデータです。実際の自治体版を公開する際は、必ず自地域の公開資料と運営者情報に差し替えてください。"
+    "disclaimer": "このページは大分市の公式サイトではありません（「みらいぎかいっち＠大分市」運営者による非公式プロジェクトです）。数字は令和8年度一般会計当初予算（年度はじめの計画）であり、年度途中の補正予算や決算とは異なります。"
   },
   "theme": {
-    "primary": "#2f6f8f",
-    "primaryAccent": "#1e526d",
-    "gradientStart": "#8ecae6",
-    "gradientEnd": "#cde7f0",
-    "bgStart": "#edf5f9",
-    "bgEnd": "#f4f7f2",
+    "primary": "#d97792",
+    "primaryAccent": "#8a496b",
+    "gradientStart": "#f7dfe8",
+    "gradientEnd": "#f9e8ee",
+    "bgStart": "#fffafc",
+    "bgEnd": "#fff5f7",
     "highlight": "#fde68a",
-    "danger": "#dc2626",
-    "c0": "#1d4e89",
+    "danger": "#c9272a",
+    "c0": "#8a496b",
     "c1": "#2a9d8f",
     "c2": "#b45309",
     "c3": "#8b95a5",
-    "rowHighlight": "#eef5f9"
+    "rowHighlight": "#fff5f7"
   },
   "features": {
     "hojo": true,
@@ -64,57 +64,58 @@
     "kikin": true,
     "kenCompare": true,
     "choki": true,
-    "gikai": true,
-    "prevKessan": true
+    "gikai": false,
+    "prevKessan": false
   },
   "compare": {
     "years": ["R2", "R3", "R4", "R5", "R6"],
-    "kinrinTitle": "近隣の市町と比べる",
-    "kinrinLead": "近隣の4市町と、サンプル市の決算を並べました。予算（計画）ではなく、実際に使った額（決算）の比較です。",
-    "kinrinDisclaimer": "町は市とは人口規模や国の区分が異なります。産業構造や広域連携の違いによって1人あたりの金額は大きく変わります。",
-    "kinrinWho": "比べた4市町",
+    "kinrinTitle": "近隣の市と比べる",
+    "kinrinLead": "隣接する4市と、大分市の決算を並べました。予算（計画）ではなく、実際に使った額（決算）の比較です。",
+    "kinrinDisclaimer": "市によって人口規模や産業構造、広域連携の違いがあるため、1人あたりの金額は変わります。",
+    "kinrinWho": "比べた4市",
     "kinrinCodes": {
-      "992029": "あおば市",
-      "992037": "みどり市",
-      "993017": "さくら町",
-      "993025": "わかば町"
+      "442020": "別府市",
+      "442135": "由布市",
+      "442062": "臼杵市",
+      "442127": "豊後大野市"
     },
     "ruijiTitle": "似た市と比べる",
     "ruijiTabLabel": "似た市と比べる",
-    "ruijiLead": "人口・面積・産業の形・財政の強さがサンプル市に近い全国の3市と、決算を並べました。予算（計画）ではなく、実際に使った額（決算）の比較です。",
-    "ruijiWho": "比べた3市",
-    "ruijiGroup": "都市Ⅰ－２",
-    "ruijiGroupDesc": "人口5万人未満で、第2次・第3次産業の割合が一定以上の市",
+    "ruijiLead": "同じ中核市で人口規模が近い九州・瀬戸内の4市と、決算を並べました。予算（計画）ではなく、実際に使った額（決算）の比較です。",
+    "ruijiWho": "比べた4市",
+    "ruijiGroup": "中核市",
+    "ruijiGroupDesc": "人口20万人以上の中核市（地方自治法に基づく中核市）",
     "ruijiCodes": {
-      "982011": "ひかり市",
-      "972011": "みなと市",
-      "962011": "やまびこ市"
+      "452017": "宮崎市",
+      "422011": "長崎市",
+      "382019": "松山市",
+      "372013": "高松市"
     },
     "ruijiCriteria": [
-      "人口規模が近い（おおむね4万〜6万人）",
-      "面積と人口密度が近い",
-      "財政力指数と人口の推移が近い"
+      "総務省の類似団体区分が同じ「中核市」",
+      "人口規模がおおむね40万〜50万人台で近い",
+      "九州・瀬戸内エリアの県庁所在都市"
     ],
-    "ruijiNote": "比較先の選定手順と候補一覧は docs/hikaku.md に記録しています。点線の「中央値」は同じ類似団体区分の自治体から算出した独自計算の参考値です（総務省の公表値ではありません）。",
-    "kenTitle": "サンプル県の市で並べる",
-    "kenNote": "市だけで並べました（町村・特別区は入れていません）。指標を選ぶと、大きい順に並び替わります。",
-    "kenExpectedCount": null,
-    "hikakuDocUrl": "https://github.com/bakumon-mirai/local-budget-navi/blob/main/docs/hikaku.md"
+    "ruijiNote": "点線の「中央値」は同じ「中核市」区分の自治体から算出した独自計算の参考値です（総務省の公表値ではありません）。",
+    "kenTitle": "大分県の市で並べる",
+    "kenNote": "大分県内の14市だけで並べました（町村は入れていません）。指標を選ぶと、大きい順に並び替わります。",
+    "kenExpectedCount": 14,
+    "hikakuDocUrl": "https://github.com/shiosasa/budget-navi-oitacity/blob/main/docs/hikaku.md"
   },
   "kikin": {
-    "reserveProjectName": "財政調整基金積立金",
+    "reserveProjectName": "",
     "joshoNote": "残高の増減には、決算状況調の「積み立て」のほかに、前年度の決算剰余金の半分以上を積み立てる決まり（地方自治法233条の2・地方財政法7条）による積み立てが含まれます。"
   },
   "hojo": {
-    "methodNote": "令和8年度当初予算書の説明欄から、主な補助金・助成金・交付金を抜き出しました。金額は当初予算（年度はじめの計画）で、実際に使った額ではありません。"
+    "methodNote": "令和8年度一般会計予算に関する説明書の節「18 負担金補助及び交付金」から主な補助金・助成金・交付金を抜き出しています。"
   },
   "gikai": {
-    "label": "サンプル市議会 会議録検索システム",
-    "url": "",
+    "label": "大分市議会 会議録検索システム",
+    "url": "https://www.kensakusystem.jp/oita/index.html",
     "sinceYear": 2023,
     "sinceLabel": "R5〜",
     "minuteUrlTemplate": "",
-    "methodNote": "会議録検索システムで事業名を含む発言を機械的に集計した件数と最近の発言です。検索仕様により目安としてご覧ください。"
+    "methodNote": "会議録検索システムで事業名を含む発言を集計した目安です。"
   },
   "tax": {
     "taxName": "市民税",
@@ -125,64 +126,52 @@
     "perCapita": 3000,
     "wariBase": 350000,
     "wariAdd": 320000,
-    "kyuchi": 3,
+    "kyuchi": 2,
     "kyuyoMinDeduction": 650000,
     "kyuyoMinThreshold": 1900000,
     "kisoDeduction": 430000,
     "spouseIncomeLimitMan": 123,
-    "sourceNote": "一般市（3級地）の標準税率（所得割6％・調整控除3％・均等割3,000円）を例にしています。政令指定都市は所得割8％・調整控除4％、級地（1級地〜3級地）によって非課税基準が異なります。"
+    "sourceNote": "中核市（2級地-1）の標準税率（所得割：市民税6％・県民税4％、調整控除3％・2％、均等割：市民税3,000円）をもとに計算しています。"
   },
   "sources": [
     {
       "role": "budget",
-      "label": "令和8年度一般会計当初予算書（サンプル市・架空サンプル）",
-      "url": "",
-      "note": "歳入・歳出の款・項、事業一覧、補助金の出典（自地域の公式ページ URL に差し替えてください）"
+      "label": "令和8年度大分市当初予算・一般会計予算に関する説明書",
+      "url": "https://www.city.oita.oita.jp/o032/r8tousyo-r7_3hosei.html",
+      "note": "歳入・歳出の款・項、財源内訳、繰入金内訳の出典"
     },
     {
-      "feature": "prevKessan",
-      "label": "令和7年度一般会計当初予算書・成果説明書（サンプル市・架空サンプル）",
-      "url": "",
-      "note": "事業一覧の前年度当初予算・決算の出典"
+      "label": "大分市の統計（住民基本台帳人口）",
+      "url": "https://www.city.oita.oita.jp/o001/shisejoho/annai/tokei-jinko.html",
+      "note": "2026年11月末日現在人口（468,585人）の出典"
     },
     {
       "feature": ["kinrin", "ruiji", "kikin"],
       "label": "市町村別決算状況調（総務省）",
       "url": "https://www.soumu.go.jp/iken/kessan_jokyo_2.html",
-      "note": "令和2〜6年度の都市別・町村別（概況・歳入・目的別歳出・性質別歳出・地方債現在高等）"
+      "note": "令和2〜6年度の都市別決算状況調"
     },
     {
       "feature": ["ruiji", "kikin"],
       "label": "令和6年度 類似団体別市町村財政指数表（総務省）",
       "url": "https://www.soumu.go.jp/iken/ruiji/ruijiR06.html",
-      "note": "類似団体区分と、平均の計算に使った団体"
+      "note": "類似団体区分（中核市）と平均算出に利用"
     },
     {
       "feature": ["kinrin", "ruiji"],
-      "label": "住民基本台帳に基づく人口、人口動態及び世帯数（令和7年1月1日現在）（総務省）",
+      "label": "住民基本台帳に基づく人口、人口動態及び世帯数（総務省）",
       "url": "https://www.soumu.go.jp/menu_news/s-news/01gyosei02_02000389.html",
-      "note": "比較表の高齢化率（65歳以上の割合）の算出に使用"
-    },
-    {
-      "feature": ["kinrin", "ruiji", "kikin"],
-      "label": "市町村決算カード（総務省）",
-      "url": "https://www.soumu.go.jp/iken/zaisei/card.html",
-      "note": "検算で決算状況調の値と突き合わせるのに使用"
+      "note": "比較表の高齢化率算出に利用"
     },
     {
       "feature": "kikin",
       "label": "早期健全化基準と財政再生基準（総務省）",
       "url": "https://www.soumu.go.jp/iken/zaisei/kenzenka/index3.html",
-      "note": "「基金と財政」の健全化判断比率の基準"
+      "note": "健全化判断比率の基準"
     }
   ],
   "kanDescriptions": {},
-  "projectNotes": {
-    "中央小学校長寿命化改修事業": [
-      { "b": "サンプル注記：" },
-      "複数年度にわたる学校改修工事のため、前年度から予算が増えています。実運用では議会答弁や成果説明書へのリンクをここに追記できます。"
-    ]
-  },
+  "projectNotes": {},
   "credits": {
     "upstreamName": "まるっと予算ナビ@小諸（山田ゆうじ氏・MIT License）",
     "upstreamUrl": "https://github.com/thunder-19900512/komoro-budget",

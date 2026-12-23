@@ -1,27 +1,43 @@
 [
- {
-  "fund": "財政調整基金",
-  "type": "zaicho",
-  "amount": 1500000,
-  "prev": 1400000,
-  "isSample": true
- },
- {
-  "fund": "学校施設整備基金",
-  "amount": 450000,
-  "prev": 300000,
-  "isSample": true
- },
- {
-  "fund": "地域振興基金",
-  "amount": 120000,
-  "prev": 120000,
-  "isSample": true
- },
- {
-  "fund": "福祉基金",
-  "amount": 30000,
-  "prev": 30000,
-  "isSample": true
- }
+  {
+    "fund": "財政調整基金",
+    "type": "zaicho",
+    "amount": 1000000,
+    "prev": 1500000
+  },
+  {
+    "fund": "減債基金",
+    "amount": 1000000,
+    "prev": 1830000
+  },
+  {
+    "fund": "市有財産整備基金",
+    "amount": 1000000,
+    "prev": 1500000
+  },
+  {
+    "fund": "地域づくり推進基金",
+    "amount": 720000,
+    "prev": 500000
+  },
+  {
+    "fund": "地球環境保全基金",
+    "amount": 453,
+    "prev": 286
+  },
+  {
+    "fund": "森林環境譲与税基金",
+    "amount": 164173,
+    "prev": 140805
+  },
+  {
+    "fund": "新型コロナウイルス感染症対応事業資金調達支援基金",
+    "amount": 0,
+    "prev": 1968
+  },
+  {
+    "fund": "他会計繰入金",
+    "amount": 164928,
+    "prev": 187423
+  }
 ]
