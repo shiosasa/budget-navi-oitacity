@@ -29,4 +29,4 @@ python tools/check.py --release
 ## クレジット・ライセンス
 
 このプロジェクトは、山田ゆうじ氏による [まるっと予算ナビ@小諸（thunder-19900512/komoro-budget）](https://github.com/thunder-19900512/komoro-budget) および [local-budget-navi（bakumon-mirai/local-budget-navi）](https://github.com/bakumon-mirai/local-budget-navi) をベースに作成しています。
-ライセンス・著作権表示は [LICENSE](LICENSE)・[NOTICE](NOTICE)・[vendor/d3-LICENSE](vendor/d3-LICENSE) を参照してください。
+ライセンス・著作権表示は [LICENSE](LICENSE)・[NOTICE](NOTICE) を参照してください。
