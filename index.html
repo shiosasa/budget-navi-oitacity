@@ -165,6 +165,8 @@ body { margin: 0; min-height: 100vh; background: var(--theme-bg-dashboard); colo
 .km-about dt { font-weight: 700; margin-top: 10px; }
 .km-about dd { margin: 0 0 0 1em; }
 .km-about li { margin-bottom: 6px; }
+.km-about .km-table th { padding: 8px 12px; font-weight: 700; }
+.km-about .km-table tr > :last-child { white-space: nowrap; }
 
 .km-foot { background: var(--theme-text); color: #fff; font-size: 13px; line-height: 1.8; padding: 24px 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
 .km-foot > div { max-width: 72rem; margin: 0 auto; }
@@ -480,6 +482,8 @@ body { margin: 0; min-height: 100vh; background: var(--theme-bg-dashboard); colo
     <div class="km-checks" data-draw="checks">—</div>
     <h2>出典</h2>
     <ul data-draw="sources-list"></ul>
+    <h2>資料が出る時期</h2>
+    <div data-draw="data-timing">—</div>
   </section>
   </main>
 </div>
@@ -1967,6 +1971,31 @@ dash.draw('sources-list', (ul) => {
     if (src.note) li.append(' — ' + src.note);
     ul.append(li);
   });
+});
+
+// 時期は総務省「地方財政状況調査関係資料」の公表時期（令和5・6年度決算分）と、住民基本台帳人口の公表実績による
+dash.draw('data-timing', (el) => {
+  el.textContent = '';
+  const isPref = M.category === 'prefecture';
+  const useCompare = F.kinrin !== false || F.ruiji !== false;
+  const useKessan = useCompare || F.kikin !== false;
+  const kessanLabel = [useCompare ? '他の自治体との比較' : '', F.kikin !== false ? '基金の残高' : ''].filter(Boolean).join('・');
+
+  const rows = [['当初予算', '毎年春ごろ']];
+  if (useKessan) rows.push([`${kessanLabel}（決算）`, isPref ? '毎年2月ごろ' : '毎年3月ごろ']);
+  if ((window.KM_CMP || {}).group_selected > 1 && (F.ruiji !== false || F.kikin !== false)) {
+    rows.push(['似た自治体のグループ分け', isPref ? '毎年3月ごろ' : '毎年8月ごろ']);
+  }
+  if (useCompare) rows.push(['高齢化率', '毎年7〜8月ごろ']);
+
+  const box = km.mk('div', 'km-tablebox'), tb = km.mk('table', 'km-table');
+  const thead = km.mk('thead'), hr = km.mk('tr'), tbody = km.mk('tbody');
+  ['データ', '資料が出る時期'].forEach((t) => { const th = km.mk('th', null, t); th.scope = 'col'; hr.append(th); });
+  rows.forEach((r) => { const tr = km.mk('tr'); r.forEach((t) => tr.append(km.mk('td', null, t))); tbody.append(tr); });
+  thead.append(hr); tb.append(thead, tbody); box.append(tb); el.append(box);
+
+  const lag = useKessan ? '決算は年度が終わってから集計されるため、予算より2年ほど古くなります。' : '';
+  el.append(km.mk('p', 'km-note', `${lag}時期は例年の目安です。資料が出てからこのページに反映するまで、時間がかかることがあります。`));
 });
 }</script>
 
